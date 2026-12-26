@@ -1,19 +1,20 @@
-# User CRUD (JDBC)
+# User CRUD (Hibernate)
 
-Консольное приложение для работы с таблицей пользователей в MySQL через JDBC.
+Консольное приложение для работы с таблицей пользователей в MySQL через Hibernate.
 
 ## Технологии
 - Java 17+
 - Maven
 - MySQL
-- JDBC
+- Hibernate 5 (настройка через Java, без XML)
 - JUnit 4
 
 ## Архитектура
 - `model/User` — сущность пользователя
-- `dao/UserDaoJDBCImpl` — работа с БД через SQL-запросы
-- `service/UserServiceImpl` — сервисный слой, использует DAO
-- `util/Util` — настройка подключения к БД
+- `dao/UserHibernateDaoImpl` — работа с БД через Hibernate
+- `dao/UserDaoJDBCImpl` — предыдущая реализация на JDBC
+- `service/UserServiceImpl` — сервисный слой, использует Hibernate-DAO
+- `util/Util` — настройка подключения к БД и SessionFactory
 
 ## Запуск
 1. Установить и запустить MySQL Server (порт 3306).
