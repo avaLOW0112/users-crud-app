@@ -1,18 +1,15 @@
 package jm.task.core.jdbc.dao;
 
 import jm.task.core.jdbc.model.User;
-
-import java.util.List;
 import jm.task.core.jdbc.util.Util;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
+
 import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
 
 public class UserHibernateDaoImpl implements UserDao {
-    public UserHibernateDaoImpl() {
-
-    }
-
 
     @Override
     public void createUsersTable() {
@@ -21,71 +18,36 @@ public class UserHibernateDaoImpl implements UserDao {
                 + "name VARCHAR(50) NOT NULL, "
                 + "lastName VARCHAR(50) NOT NULL, "
                 + "age TINYINT NOT NULL)";
-
-        Transaction transaction = null;
-        try (Session session = Util.getSessionFactory().openSession()) {
-            transaction = session.beginTransaction();
-            session.createNativeQuery(sql).executeUpdate();
-            transaction.commit();
-        } catch (Exception e) {
-            if (transaction != null) {
-                transaction.rollback();
-            }
-            System.out.println("Ошибка при создании таблицы: " + e.getMessage());
-        }
+        executeInTransaction(session -> session.createNativeQuery(sql).executeUpdate(),
+                "Ошибка при создании таблицы: ");
     }
 
     @Override
     public void dropUsersTable() {
         String sql = "DROP TABLE IF EXISTS users";
-
-        Transaction transaction = null;
-        try (Session session = Util.getSessionFactory().openSession()) {
-            transaction = session.beginTransaction();
-            session.createNativeQuery(sql).executeUpdate();
-            transaction.commit();
-        } catch (Exception e) {
-            if (transaction != null) {
-                transaction.rollback();
-            }
-            System.out.println("Ошибка при удалении таблицы: " + e.getMessage());
-        }
+        executeInTransaction(session -> session.createNativeQuery(sql).executeUpdate(),
+                "Ошибка при удалении таблицы: ");
     }
-
 
     @Override
     public void saveUser(String name, String lastName, byte age) {
-        Transaction transaction = null;
-        try (Session session = Util.getSessionFactory().openSession()) {
-            transaction = session.beginTransaction();
-            session.save(new User(name, lastName, age));
-            transaction.commit();
+        boolean saved = executeInTransaction(session -> session.save(new User(name, lastName, age)),
+                "Ошибка при добавлении пользователя: ");
+        if (saved) {
             System.out.println("User с именем " + name + " добавлен в базу данных");
-        } catch (Exception e) {
-            if (transaction != null) {
-                transaction.rollback();
-            }
-            System.out.println("Ошибка при добавлении пользователя: " + e.getMessage());
         }
     }
 
     @Override
     public void removeUserById(long id) {
-        Transaction transaction = null;
-        try (Session session = Util.getSessionFactory().openSession()) {
-            transaction = session.beginTransaction();
+        executeInTransaction(session -> {
             User user = session.get(User.class, id);
             if (user != null) {
                 session.delete(user);
             }
-            transaction.commit();
-        } catch (Exception e) {
-            if (transaction != null) {
-                transaction.rollback();
-            }
-            System.out.println("Ошибка при удалении пользователя: " + e.getMessage());
-        }
+        }, "Ошибка при удалении пользователя: ");
     }
+
     @Override
     public List<User> getAllUsers() {
         try (Session session = Util.getSessionFactory().openSession()) {
@@ -99,19 +61,25 @@ public class UserHibernateDaoImpl implements UserDao {
     @Override
     public void cleanUsersTable() {
         String sql = "TRUNCATE TABLE users";
+        executeInTransaction(session -> session.createNativeQuery(sql).executeUpdate(),
+                "Ошибка при очистке таблицы: ");
+    }
 
-        Transaction transaction = null;
+    private boolean executeInTransaction(Consumer<Session> action, String errorMessage) {
         try (Session session = Util.getSessionFactory().openSession()) {
-            transaction = session.beginTransaction();
-            session.createNativeQuery(sql).executeUpdate();
-            transaction.commit();
-        } catch (Exception e) {
-            if (transaction != null) {
+            Transaction transaction = session.beginTransaction();
+            try {
+                action.accept(session);
+                transaction.commit();
+                return true;
+            } catch (RuntimeException e) {
+                // откат выполняется, пока сессия ещё открыта
                 transaction.rollback();
+                throw e;
             }
-            System.out.println("Ошибка при очистки таблицы: " + e.getMessage());
+        } catch (Exception e) {
+            System.out.println(errorMessage + e.getMessage());
+            return false;
         }
     }
-
-    }
-
+}

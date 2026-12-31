@@ -14,13 +14,21 @@ public class Util {
     private static final String USER = System.getenv("DB_USER");
     private static final String PASSWORD = System.getenv("DB_PASSWORD");
 
+    private static final String NO_CREDENTIALS = "Не заданы переменные окружения DB_USER и DB_PASSWORD";
+
     public static Connection getConnection() throws SQLException {
+        if (USER == null || PASSWORD == null) {
+            throw new SQLException(NO_CREDENTIALS);
+        }
         return DriverManager.getConnection(URL, USER, PASSWORD);
     }
     private static SessionFactory sessionFactory;
 
     public static SessionFactory getSessionFactory() {
         if (sessionFactory == null) {
+            if (USER == null || PASSWORD == null) {
+                throw new IllegalStateException(NO_CREDENTIALS);
+            }
             Configuration configuration = new Configuration();
 
             // как подключиться к базе
